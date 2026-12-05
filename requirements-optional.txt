@@ -1,0 +1,11 @@
+# Extras for the embedding path.
+#
+# sentence-transformers and chromadb are already in requirements.txt. This file
+# only adds numpy, which the rerank step uses, and is here so a slim install can
+# skip the heavier wheels entirely:
+#
+#   pip install -r requirements.txt --no-deps   # FTS5 only, tiny
+#
+# Everything here is free and runs locally.
+
+numpy>=1.26

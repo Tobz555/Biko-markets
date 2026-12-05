@@ -1,0 +1,21 @@
+# Self-Evolving Marketing OS — free and self-hosted. No paid APIs or services.
+
+# --- core ---------------------------------------------------------------
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+pydantic==2.10.4
+apscheduler==3.11.0
+
+# --- local AI and the Telegram Bot API (both reached over plain HTTP) ----
+httpx==0.28.1
+
+# --- retrieval: sentence-transformers + SQLite FTS5 or Chroma -----------
+# Installed CPU-only (see Dockerfile) so the image stays reasonable. Both are
+# free and run locally. If either import fails, playbooks.py falls back to
+# plain SQLite FTS5, so retrieval never breaks and never needs the network.
+sentence-transformers==3.3.1
+chromadb==0.5.23
+
+# --- tests --------------------------------------------------------------
+pytest==8.3.4

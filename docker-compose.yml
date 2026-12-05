@@ -1,0 +1,87 @@
+# Self-Evolving Marketing OS — free and self-hosted.
+# Everything runs locally: SQLite on a volume, Ollama for inference, SQLite
+# FTS5 for retrieval and the free Telegram Bot API. No paid APIs, no cloud
+# services and no SaaS subscriptions are referenced anywhere in this file.
+#
+#   docker compose up            api + dashboard on http://localhost:8000
+#   docker compose --profile ai up      also pulls and runs Ollama
+#   docker compose --profile bot up     also runs the Telegram bot
+#   docker compose --profile test run --rm tests
+
+services:
+  app:
+    build: ./backend
+    container_name: marketing-os-app
+    ports:
+      - "8000:8000"
+    environment:
+      # Default provider is mock so the stack runs fully offline out of the box.
+      # Switch to ollama once `docker compose --profile ai up` has pulled a model.
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
+      OPENAI_COMPATIBLE_BASE_URL: ${OPENAI_COMPATIBLE_BASE_URL:-http://localhost:8080/v1}
+      VECTOR_BACKEND: ${VECTOR_BACKEND:-fts5}
+      # The system-map knobs: the QA gate and the default funnel mix.
+      QA: ${QA:-on}
+      FUNNEL_MIX: ${FUNNEL_MIX:-50,30,15,5}
+      # Free-tier failover. A blank key means that provider is skipped;
+      # Ollama needs none and is the floor the chain always lands on.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      DATABASE_URL: sqlite:////srv/data/marketing_os.db
+      CHROMA_DIR: /srv/data/chroma
+      INBOX_DIR: /srv/data/inbox
+      PLAYBOOKS_DIR: /srv/knowledge/playbooks
+      SEED_ON_STARTUP: ${SEED_ON_STARTUP:-true}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      AUTO_EVOLVE: ${AUTO_EVOLVE:-false}
+    volumes:
+      - marketing-os-data:/srv/data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: marketing-os-ollama
+    profiles: ["ai"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    restart: unless-stopped
+
+  bot:
+    build: ./backend
+    container_name: marketing-os-bot
+    profiles: ["bot"]
+    depends_on:
+      - app
+    environment:
+      API_BASE_URL: http://app:8000
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_CHAT_IDS: ${TELEGRAM_ALLOWED_CHAT_IDS:-}
+      DATABASE_URL: sqlite:////srv/data/marketing_os.db
+    volumes:
+      - marketing-os-data:/srv/data
+    command: ["python", "-m", "app.telegram_bot"]
+    restart: unless-stopped
+
+  tests:
+    build: ./backend
+    container_name: marketing-os-tests
+    profiles: ["test"]
+    environment:
+      LLM_PROVIDER: mock
+    command: ["python", "-m", "pytest"]
+
+volumes:
+  ollama-models:
+  marketing-os-data:

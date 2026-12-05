@@ -1,0 +1,16 @@
+# Keep the image clean and reproducible: never bake a local database, a real
+# .env, or build artefacts into it. The container creates /srv/data itself and
+# mounts it as a volume.
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
